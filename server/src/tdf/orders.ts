@@ -38,7 +38,10 @@ export interface TdfOrderSettings {
   paymentMethod: "Bank Transfer" | "Bank Deposit";
   /** Заказы, созданные раньше, не трогаем: их оформляли вручную. ISO-дата. */
   since: string;
-  /** Телефон на случай, если покупатель его не оставил (поставщик требует). */
+  /**
+   * Телефон на случай, если покупатель его не оставил (поставщик требует).
+   * Не задан — берём телефон магазина из его настроек в Shopify.
+   */
   fallbackPhone?: string;
   /**
    * Email заказа у поставщика — наш, не покупателя: письма поставщика (счёт,
@@ -156,6 +159,12 @@ const TAGS_ADD = /* GraphQL */ `
   }
 `;
 
+const SHOP_PHONE = /* GraphQL */ `
+  query TdfShopPhone {
+    shop { billingAddress { phone countryCodeV2 } }
+  }
+`;
+
 const TAGS_REMOVE = /* GraphQL */ `
   mutation TdfTagsRemove($id: ID!, $tags: [String!]!) {
     tagsRemove(id: $id, tags: $tags) { userErrors { field message } }
@@ -251,6 +260,32 @@ export async function loadSupplierIds(url: string = process.env.TDF_FEED_URL || 
   return ids;
 }
 
+/** Телефон, который оставил покупатель (заказы из Shop app часто без него). */
+export function customerPhone(order: OurOrder): string | null {
+  return order.shippingAddress?.phone || order.phone || order.billingAddress?.phone || null;
+}
+
+/** Телефон магазина в Shopify хранится как ввели («7274631656») — приводим к +1… для США/Канады. */
+export function normalizePhone(raw: string, country: string | null): string {
+  const s = raw.trim();
+  if (s.startsWith("+")) return s;
+  const digits = s.replace(/\D/g, "");
+  if (country === "US" || country === "CA") {
+    if (digits.length === 10) return `+1${digits}`;
+    if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  }
+  return s;
+}
+
+/** Телефон магазина из настроек Shopify (адрес для счетов). */
+export async function loadShopPhone(client: ShopifyClient): Promise<string | undefined> {
+  const data = await client.graphql<{
+    shop: { billingAddress: { phone: string | null; countryCodeV2: string | null } | null };
+  }>(SHOP_PHONE);
+  const addr = data.shop.billingAddress;
+  return addr?.phone ? normalizePhone(addr.phone, addr.countryCodeV2) : undefined;
+}
+
 export function buildDraftInput(
   order: OurOrder,
   settings: TdfOrderSettings,
@@ -279,7 +314,7 @@ export function buildDraftInput(
   if (!a.firstName || !a.lastName) {
     return { lines, unmatched, problem: "в адресе доставки нет имени или фамилии" };
   }
-  const phone = a.phone || order.phone || order.billingAddress?.phone || settings.fallbackPhone;
+  const phone = customerPhone(order) || settings.fallbackPhone;
   if (!phone) {
     return { lines, unmatched, problem: "нет телефона покупателя (поставщик требует)" };
   }
@@ -363,6 +398,8 @@ export interface TdfOrderDeps {
   now?: () => Date;
   /** Источник ID поставщика по SKU (по умолчанию — фид); грузится раз за проход и только по нужде. */
   supplierIds?: () => Promise<SupplierIds>;
+  /** Телефон магазина для заказов без телефона (по умолчанию — из Shopify); грузится по нужде. */
+  shopPhone?: () => Promise<string | undefined>;
 }
 
 export function userErrorText(errors: UserError[]): string {
@@ -417,7 +454,13 @@ async function processOrder(deps: TdfOrderDeps, listed: OurOrder): Promise<Outco
   const order = await claim(deps, listed.id);
   if (!order) return "skipped";
 
-  const { ours, tdf, settings, alert } = deps;
+  const { ours, tdf, alert } = deps;
+  let settings = deps.settings;
+  if (!settings.fallbackPhone && !customerPhone(order) && deps.shopPhone) {
+    // Без телефона поставщик заказ не примет — подставляем телефон магазина.
+    const phone = await deps.shopPhone().catch(() => undefined);
+    if (phone) settings = { ...settings, fallbackPhone: phone };
+  }
   let built = buildDraftInput(order, settings);
   if (built.unmatched.length > 0 && deps.supplierIds) {
     built = buildDraftInput(order, settings, await deps.supplierIds());
@@ -521,6 +564,15 @@ export async function forwardTdfOrders(input: TdfOrderDeps): Promise<TdfOrderSta
       });
       return cached;
     },
+  };
+  const phoneSource = input.shopPhone ?? (() => loadShopPhone(input.ours));
+  let phoneCached: Promise<string | undefined> | null = null;
+  deps.shopPhone = () => {
+    phoneCached ??= phoneSource().catch((err) => {
+      phoneCached = null;
+      throw err;
+    });
+    return phoneCached;
   };
   const query = ordersSearch(deps.settings.since, deps.now?.() ?? new Date());
   let after: string | null = null;

@@ -5,6 +5,7 @@ import {
   cheapestRate,
   forwardTdfOrders,
   needsProcessing,
+  normalizePhone,
   ordersSearch,
   TAG_DRY_RUN,
   TAG_ERROR,
@@ -194,6 +195,7 @@ function ourShop(order: OurOrder) {
       state.tags = state.tags.filter((t) => !v.tags.includes(t));
       return { tagsRemove: { userErrors: [] } };
     },
+    TdfShopPhone: () => ({ shop: { billingAddress: { phone: "7274631656", countryCodeV2: "US" } } }),
   });
   return { ...shop, state };
 }
@@ -328,5 +330,35 @@ describe("forwardTdfOrders", () => {
     const stats = await forwardTdfOrders({ ours: ours.client, tdf: tdf.client, settings, alert: vi.fn(), sleep: noSleep, supplierIds: emptyFeed });
     expect(stats.sent).toBe(1);
     expect(ours.state.tags).toEqual([TAG_SENT]);
+  });
+
+  it("заказ без телефона (Shop app) уходит с телефоном магазина из Shopify", async () => {
+    const ours = ourShop(makeOrder({ shippingAddress: { ...address, phone: null } }));
+    const tdf = tdfShop();
+    const stats = await forwardTdfOrders({ ours: ours.client, tdf: tdf.client, settings, alert: vi.fn(), sleep: noSleep, supplierIds: emptyFeed });
+    expect(stats.sent).toBe(1);
+    const create = tdf.calls.find((c) => c.op === "draftOrderCreate")!;
+    expect(create.vars.input.shippingAddress.phone).toBe("+17274631656");
+    expect(create.vars.input.billingAddress.phone).toBe("+17274631656");
+  });
+
+  it("телефон из TDF_FALLBACK_PHONE важнее телефона магазина; у покупателя свой — магазин не спрашиваем", async () => {
+    const ours = ourShop(makeOrder({ shippingAddress: { ...address, phone: null } }));
+    const tdf = tdfShop();
+    await forwardTdfOrders({
+      ours: ours.client, tdf: tdf.client, settings: { ...settings, fallbackPhone: "+3900000" }, alert: vi.fn(), sleep: noSleep, supplierIds: emptyFeed,
+    });
+    expect(tdf.calls.find((c) => c.op === "draftOrderCreate")!.vars.input.shippingAddress.phone).toBe("+3900000");
+    expect(ours.calls.some((c) => c.op === "TdfShopPhone")).toBe(false);
+
+    const ours2 = ourShop(makeOrder());
+    await forwardTdfOrders({ ours: ours2.client, tdf: tdfShop().client, settings, alert: vi.fn(), sleep: noSleep, supplierIds: emptyFeed });
+    expect(ours2.calls.some((c) => c.op === "TdfShopPhone")).toBe(false);
+  });
+
+  it("normalizePhone: номер магазина без кода страны → +1 для США", () => {
+    expect(normalizePhone("7274631656", "US")).toBe("+17274631656");
+    expect(normalizePhone("(727) 463-1656", "US")).toBe("+17274631656");
+    expect(normalizePhone("+39 02 1234", "IT")).toBe("+39 02 1234");
   });
 });
