@@ -70,13 +70,26 @@ export function parseTrackingSheet(csv: string): SheetRow[] {
       orderName: normalizeOrderName(cell(r, ours)),
       tdfOrder: cell(r, tdf),
       status: cell(r, status).toUpperCase(),
-      trackingNumbers: cell(r, tracking)
-        .split(/[\s,;]+/)
-        .map((n) => n.trim())
-        .filter(Boolean),
+      trackingNumbers: splitTrackingNumbers(cell(r, tracking)),
     }))
     .filter((r) => r.orderName);
 }
+
+/**
+ * Треки из ячейки. Несколько номеров разделяют запятой, точкой с запятой или
+ * переводом строки. Пробел внутри — обычно группировка одного номера, как
+ * в накладной DHL «61 0580 4670»: короткие куски склеиваем. Два полноценных
+ * номера через пробел («5581311352 9555455803») остаются двумя.
+ */
+export function splitTrackingNumbers(raw: string): string[] {
+  return raw.split(/[,;\n\r]+/).flatMap((chunk) => {
+    const parts = chunk.trim().split(/\s+/).filter(Boolean);
+    return parts.length > 1 && parts.some((p) => p.length < 8) ? [parts.join("")] : parts;
+  });
+}
+
+/** Поставщик пометил заказ отправленным (у них бывает и «FULLFILLED»). */
+const SHIPPED_STATUS = /FUL+FIL|SHIPP/;
 
 export async function fetchTrackingSheet(url: string, fetchFn: typeof fetch = fetch): Promise<SheetRow[]> {
   const res = await fetchFn(url, { redirect: "follow" });
@@ -305,9 +318,18 @@ export async function syncTdfTracking(deps: TrackingDeps): Promise<TrackingStats
       );
       continue;
     }
-    if (row.trackingNumbers.length === 0) continue;
     const created = Date.parse(row.createdAt);
     if (!Number.isNaN(created) && created < floor) continue;
+    if (row.trackingNumbers.length === 0) {
+      // Отправлен, а трека нет — сами не узнаем, нужно спросить поставщика.
+      if (SHIPPED_STATUS.test(row.status)) {
+        await warnOnce(
+          `notrack:${row.orderName}`,
+          `⚠️ TheDoubleF: заказ ${row.orderName} (${row.tdfOrder}) у них отправлен (${row.status}), но трек-номера в таблице нет — запросите у TheDoubleF.`
+        );
+      }
+      continue;
+    }
     stats.rows++;
 
     const label = `${row.orderName} (${row.tdfOrder || "без номера TDF"})`;

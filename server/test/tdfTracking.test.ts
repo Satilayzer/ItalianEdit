@@ -6,6 +6,7 @@ import {
   normalizeOrderName,
   parseTrackingSheet,
   planTracking,
+  splitTrackingNumbers,
   syncTdfTracking,
   TAG_SHIPPED,
   type SheetRow,
@@ -88,6 +89,17 @@ describe("parseTrackingSheet", () => {
   it("несколько треков в ячейке и переставленные колонки", () => {
     const rows = parseTrackingSheet('TRACKING NUMBER,ORDER NUMBER ITALIAN EDIT\n"111, 222",#5\n');
     expect(rows).toEqual([{ createdAt: "", orderName: "#5", tdfOrder: "", status: "", trackingNumbers: ["111", "222"] }]);
+  });
+
+  it("номер с пробелами — один трек, два полных номера через пробел — два", () => {
+    expect(splitTrackingNumbers("61 0580 4670")).toEqual(["6105804670"]);
+    expect(splitTrackingNumbers("5581311352 9555455803")).toEqual(["5581311352", "9555455803"]);
+    expect(splitTrackingNumbers("61 0580 4670; 5581311352\n1Z 999 AA1 01 2345 6784")).toEqual([
+      "6105804670",
+      "5581311352",
+      "1Z999AA10123456784",
+    ]);
+    expect(splitTrackingNumbers("  ")).toEqual([]);
   });
 
   it("без колонки трека — ошибка, а не тихий пропуск", () => {
@@ -219,7 +231,7 @@ describe("syncTdfTracking", () => {
       notifyCustomer: true,
       now,
       loadRows: async () => [
-        { ...row, trackingNumbers: [] },
+        { ...row, status: "PROCESSING", trackingNumbers: [] },
         { ...row, createdAt: "2026-01-01T00:00:00Z" },
         row,
       ],
@@ -227,6 +239,26 @@ describe("syncTdfTracking", () => {
     expect(stats.rows).toBe(1);
     expect(stats.problems).toBe(1);
     expect(alert.mock.calls[0][0]).toContain("у нас нет");
+  });
+
+  it("отправлен у поставщика, а трека нет — алерт один раз, в Shopify ничего", async () => {
+    const shop = fakeShop(order());
+    const alert = vi.fn().mockResolvedValue(undefined);
+    const warned = new Set<string>();
+    const deps = {
+      ours: shop.client,
+      alert,
+      notifyCustomer: true,
+      warned,
+      now,
+      loadRows: async () => [{ ...row, status: "FULFILLED", trackingNumbers: [] }],
+    };
+    await syncTdfTracking(deps);
+    const stats = await syncTdfTracking(deps);
+    expect(stats.rows).toBe(0);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toContain("трек-номера в таблице нет");
+    expect(shop.calls).toEqual([]);
   });
 
   it("dry-run ничего не пишет", async () => {
