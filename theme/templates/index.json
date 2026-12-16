@@ -39,7 +39,7 @@
       "type": "ie-product-row",
       "settings": {
         "heading": "New",
-        "collection": "new",
+        "collection": "main-6-products",
         "fallback_to_all": true,
         "products_to_show": 6,
         "columns": 6,
@@ -60,7 +60,7 @@
           "settings": {
             "image": "shopify://shop_images/ie-split-men.jpg",
             "label": "Men",
-            "link": "/collections/all/Men"
+            "link": "/collections/men"
           }
         },
         "women": {
@@ -68,7 +68,7 @@
           "settings": {
             "image": "shopify://shop_images/Swipe-16-9_6.png",
             "label": "Women",
-            "link": "/collections/all/Women"
+            "link": "/collections/women"
           }
         }
       },
@@ -86,6 +86,36 @@
     "designer_carousel": {
       "type": "designer-carousel",
       "blocks": {
+        "slide_gucci": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/gch.png",
+            "collection": "",
+            "tag": "",
+            "name": "Gucci",
+            "link": "/collections/vendors?q=Gucci"
+          }
+        },
+        "slide_prada": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/247ed7d201bb56e67d4e054af1556fcff41b3b49.png",
+            "collection": "",
+            "tag": "",
+            "name": "Prada",
+            "link": "/collections/vendors?q=Prada"
+          }
+        },
+        "slide_saint_laurent": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/850f4f73a5a9be40f6bee8fb56335b38a97227a2.png",
+            "collection": "",
+            "tag": "",
+            "name": "Saint Laurent",
+            "link": "/collections/vendors?q=Saint%20Laurent"
+          }
+        },
         "slide_brunello": {
           "type": "slide",
           "settings": {
@@ -175,36 +205,6 @@
             "name": "Victoria Beckham",
             "link": "/collections/vendors?q=Victoria%20Beckham"
           }
-        },
-        "slide_gucci": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/gch.png",
-            "collection": "",
-            "tag": "",
-            "name": "Gucci",
-            "link": "/collections/vendors?q=Gucci"
-          }
-        },
-        "slide_prada": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/247ed7d201bb56e67d4e054af1556fcff41b3b49.png",
-            "collection": "",
-            "tag": "",
-            "name": "Prada",
-            "link": "/collections/vendors?q=Prada"
-          }
-        },
-        "slide_saint_laurent": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/850f4f73a5a9be40f6bee8fb56335b38a97227a2.png",
-            "collection": "",
-            "tag": "",
-            "name": "Saint Laurent",
-            "link": "/collections/vendors?q=Saint%20Laurent"
-          }
         }
       },
       "block_order": [
@@ -245,6 +245,30 @@
     "brands": {
       "type": "ie-slider",
       "blocks": {
+        "gucci": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/11.png",
+            "caption": "",
+            "link": "shopify://pages/gucci"
+          }
+        },
+        "prada": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/4.png",
+            "caption": "",
+            "link": "shopify://pages/prada"
+          }
+        },
+        "saint_laurent": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/9.png",
+            "caption": "",
+            "link": "shopify://pages/saint-laurent"
+          }
+        },
         "toteme": {
           "type": "slide",
           "settings": {
@@ -371,30 +395,6 @@
             "image": "shopify://shop_images/5.png",
             "caption": "",
             "link": "shopify://pages/valentino"
-          }
-        },
-        "gucci": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/11.png",
-            "caption": "",
-            "link": "shopify://pages/gucci"
-          }
-        },
-        "prada": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/4.png",
-            "caption": "",
-            "link": "shopify://pages/prada"
-          }
-        },
-        "saint_laurent": {
-          "type": "slide",
-          "settings": {
-            "image": "shopify://shop_images/9.png",
-            "caption": "",
-            "link": "shopify://pages/saint-laurent"
           }
         }
       },

@@ -9,6 +9,11 @@
   там пол — боковой фильтр по метаполю italian_edit.gender. Его же читаем
   как текущий выбор, если отмечено ровно одно значение.
 
+  Вне категорий (главная, страницы, сам каталог) Women и Men ведут на
+  отдельные коллекции /collections/women и /collections/men, а не на
+  /collections/all/<tag>: Shopify не отдаёт фильтры коллекции, в которой
+  больше 5000 товаров, и считает её целиком, без учёта тега.
+
   Переключателя «Ships from» (склад EU / US) здесь больше нет. Сами теги
   EU/US на товарах остаются — на них держатся коллекции «Ships from
   Europe/USA», и их по-прежнему проставляет фоновая задача tagStoreProducts.
@@ -24,6 +29,12 @@
     endif
   endfor
 
+  if collection.handle == 'women'
+    assign gender = 'Women'
+  elsif collection.handle == 'men'
+    assign gender = 'Men'
+  endif
+
   if gender == blank and collection
     for filter in collection.filters
       if filter.param_name == 'filter.p.m.italian_edit.gender' and filter.active_values.size == 1
@@ -35,9 +46,12 @@
     endfor
   endif
 
+  assign catalog_handles = 'all,women,men' | split: ','
   assign base = collection.url
-  if base == blank
+  assign catalog = false
+  if base == blank or catalog_handles contains collection.handle
     assign base = routes.all_products_collection_url
+    assign catalog = true
   endif
 -%}
 
@@ -50,6 +64,7 @@
       current: gender,
       base: base,
       raw: true,
+      catalog: catalog,
       param: 'filter.p.m.italian_edit.gender'
     %}
   </div>

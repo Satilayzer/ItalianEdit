@@ -8,6 +8,8 @@
   @param {string} base - адрес коллекции без тегов
   @param {boolean} raw - если true, тег = value без префикса name:.
                          Нужно для тегов приложения BrandsGateway (Women/Men).
+  @param {boolean} [catalog] - весь каталог: вариант ведёт на свою коллекцию
+                               /collections/<value>, а не на тег в {base}
   @param {string} [param] - query-параметр фильтра для адресов с «?»
                             (например filter.p.m.italian_edit.gender).
 
@@ -54,7 +56,10 @@
         assign tag = name | append: ':' | append: value
       endif
 
-      if base contains '?'
+      if catalog
+        assign handle = value | handleize
+        assign href = routes.collections_url | append: '/' | append: handle
+      elsif base contains '?'
         if param != blank
           assign href = base | append: '&' | append: param | append: '=' | append: value
         else

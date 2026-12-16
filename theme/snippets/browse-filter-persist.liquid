@@ -8,6 +8,10 @@
   Страница бренда (/collections/vendors?q=…) тег в пути не принимает (404),
   туда переносим выбор query-параметром фильтра из data-param.
 
+  У всего каталога пол — отдельная коллекция (/collections/women, /men):
+  ссылку на /collections/all меняем на неё, а ссылки на сами эти коллекции
+  не трогаем — иначе вышло бы /collections/men/Women, пустая страница.
+
   Активный тег берём из data-current-tag самого фильтра — так persist не знает
   про формат тега (raw Women или warehouse:eu), просто переносит готовую строку.
 {% enddoc %}
@@ -19,6 +23,8 @@
     var PLAIN = /^\/collections\/[^/?#]+$/;
     // Бренд без других параметров: ссылки с уже выставленным полом не трогаем.
     var VENDOR = /^\/collections\/vendors\?q=[^&#]*$/;
+
+    var CATALOG = /^\/collections\/(all|women|men)$/;
 
     function activeTags() {
       var tags = [];
@@ -57,6 +63,13 @@
       if (!PLAIN.test(href)) return;
 
       var tags = activeTags();
+      var catalog = CATALOG.exec(href);
+      if (catalog) {
+        if (catalog[1] === 'all' && tags.length) {
+          link.setAttribute('href', '/collections/' + tags[0].toLowerCase());
+        }
+        return;
+      }
       if (tags.length) link.setAttribute('href', href + '/' + tags.join('+'));
     });
   })();
