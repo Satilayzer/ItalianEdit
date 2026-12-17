@@ -240,7 +240,10 @@
       </span>
     </p>
 
-    <p class="ie-qa__duties">Shipping from the EU and import duties are included in the price.</p>
+    {%- comment -%} Пошлины в цене только для США — как в Shipping Policy и FAQ. {%- endcomment -%}
+    {%- if localization.country.iso_code == 'US' -%}
+      <p class="ie-qa__duties">Shipping from the EU and import duties are included in the price.</p>
+    {%- endif -%}
 
     {%- if color_name != blank -%}
       <div class="ie-qa__option">
