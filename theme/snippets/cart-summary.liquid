@@ -17,9 +17,9 @@
   для строк, где скидка видна покупателю (порог из ie-discount-percent),
   иначе сумма разошлась бы с тем, что зачёркнуто в строках.
 
-  Доставка по США — по политике: бесплатно от $70, иначе $8 (тариф
+  Доставка по США всегда бесплатная, как в Shipping Policy и FAQ (тариф
   настроен в Shopify, здесь только подпись; поменяете тариф — поправьте
-  ie_free_from и ie_us_rate).
+  подписи здесь, политику и FAQ).
 {%- endcomment -%}
 {%- liquid
   assign is_drawer = false
@@ -45,13 +45,6 @@
       assign ships_from_eu = true
     endif
   endfor
-
-  assign ie_free_from = 7000
-  assign ie_us_rate = 800
-  assign ie_free_us = false
-  if cart.total_price >= ie_free_from
-    assign ie_free_us = true
-  endif
 -%}
 
 {%- unless is_drawer -%}
@@ -107,7 +100,7 @@
     {%- unless is_drawer -%}
       <div class="cart-totals__line">
         <span>Shipping to the US</span>
-        <span>{% if ie_free_us %}Free{% else %}{{ ie_us_rate | money }}{% endif %}</span>
+        <span>Free</span>
       </div>
       <div class="cart-totals__line cart-totals__line--muted">
         <span>Other destinations</span>
@@ -329,7 +322,7 @@
     {%- if is_drawer -%}
       <div class="cart-totals__item cart-totals__tax-note cart-totals__drawer-note cart-primary-typography">
         <small>
-          {%- if ie_free_us -%}Free US shipping{%- else -%}US shipping {{ ie_us_rate | money }}{%- endif %}
+          Free US shipping
           {%- if ships_from_eu and localization.country.iso_code == 'US' %} · import duties included{% endif %}
           · taxes at checkout
         </small>
